@@ -1,0 +1,177 @@
+// University Smart Template Platform — Prisma schema
+// Dev: SQLite for simplicity. Production: swap `provider = "postgresql"` and run migrations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Role is a string in SQLite: "ADMIN" | "TEACHER" | "STUDENT"
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  fullName      String
+  role          String   // "ADMIN" | "TEACHER" | "STUDENT"
+  universityId  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  university    University? @relation(fields: [universityId], references: [id])
+  templates     Template[]  @relation("TemplateOwner")
+  assignments   Assignment[] @relation("AssignmentTeacher")
+  submissions   Submission[] @relation("SubmissionStudent")
+  reviews       Review[]
+  auditLogs     AuditLog[]
+}
+
+model University {
+  id       String  @id @default(cuid())
+  name     String
+  users    User[]
+  courses  Course[]
+  groups   Group[]
+}
+
+model Course {
+  id            String   @id @default(cuid())
+  name          String
+  code          String?
+  universityId  String
+  university    University @relation(fields: [universityId], references: [id])
+  assignments   Assignment[]
+  templates     Template[]
+}
+
+model Group {
+  id            String   @id @default(cuid())
+  name          String
+  universityId  String
+  university    University @relation(fields: [universityId], references: [id])
+  assignments   Assignment[]
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ownerId     String
+  courseId    String?
+  format      String   // "docx" | "xlsx" | "pptx" | "pdf"
+  storagePath String   // path to the original uploaded file
+  fields      String   // JSON: array of { key, label, type, required }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner       User     @relation("TemplateOwner", fields: [ownerId], references: [id])
+  course      Course?  @relation(fields: [courseId], references: [id])
+  versions    TemplateVersion[]
+  assignments Assignment[]
+}
+
+model TemplateVersion {
+  id          String   @id @default(cuid())
+  templateId  String
+  version     Int
+  storagePath String
+  fields      String   // JSON
+  createdAt   DateTime @default(now())
+  template    Template @relation(fields: [templateId], references: [id])
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  teacherId   String
+  courseId    String?
+  groupId     String?
+  templateId  String?
+  formSchema  String   // JSON: form fields array
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teacher     User     @relation("AssignmentTeacher", fields: [teacherId], references: [id])
+  course      Course?  @relation(fields: [courseId], references: [id])
+  group       Group?   @relation(fields: [groupId], references: [id])
+  template    Template? @relation(fields: [templateId], references: [id])
+  submissions Submission[]
+}
+
+model Submission {
+  id              String   @id @default(cuid())
+  assignmentId    String
+  studentId       String
+  status          String   // DRAFT, SUBMITTED, PROCESSING, READY, UNDER_REVIEW, GRADED, RETURNED, COMPLETED, FAILED
+  formData        String   // JSON
+  uploadedFilePath String?
+  generatedFilePath String?
+  errorMessage    String?
+  grade           Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  student    User       @relation("SubmissionStudent", fields: [studentId], references: [id])
+  reviews    Review[]
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  submissionId  String
+  reviewerId    String
+  comment       String?
+  grade         Float?
+  action        String   // ACCEPT, REJECT, RETURN
+  createdAt     DateTime @default(now())
+  submission    Submission @relation(fields: [submissionId], references: [id])
+  reviewer      User       @relation(fields: [reviewerId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String?
+  entityId  String?
+  meta      String?  // JSON
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model BulkJob {
+  id          String   @id @default(cuid())
+  teacherId   String
+  templateId  String
+  title       String
+  zipPath     String
+  status      String   // PENDING, PROCESSING, DONE, FAILED
+  totalFiles  Int      @default(0)
+  okCount     Int      @default(0)
+  errorCount  Int      @default(0)
+  results     String   @default("[]")  // JSON array of per-file results
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AIUsage {
+  id         String   @id @default(cuid())
+  provider   String
+  model      String
+  taskType   String
+  inputTokens Int?
+  outputTokens Int?
+  costUsd    Float?
+  durationMs Int?
+  success    Boolean
+  fellBack   Boolean  @default(false)
+  errorType  String?
+  jobRef     String?
+  createdAt  DateTime @default(now())
+}
