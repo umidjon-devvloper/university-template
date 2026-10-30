@@ -19,11 +19,12 @@ const statusColors: Record<string, string> = {
   COMPLETED: "bg-emerald-100 text-emerald-700",
 };
 
-export default async function AssignmentDetail({ params }: { params: { id: string } }) {
+export default async function AssignmentDetail({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user || user.role !== "TEACHER") redirect("/login");
+  const { id } = await params;
   const a = await prisma.assignment.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: { template: true, submissions: { include: { student: true }, orderBy: { createdAt: "desc" } } },
   });
   if (!a || a.teacherId !== user.id) notFound();

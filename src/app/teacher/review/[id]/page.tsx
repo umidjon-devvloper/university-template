@@ -7,11 +7,12 @@ import { ReviewPanel } from "./panel";
 
 
 
-export default async function ReviewDetail({ params }: { params: { id: string } }) {
+export default async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user || user.role !== "TEACHER") redirect("/login");
+  const { id } = await params;
   const s = await prisma.submission.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: { student: true, assignment: { include: { template: true } }, reviews: { include: { reviewer: true }, orderBy: { createdAt: "desc" } } },
   });
   if (!s || s.assignment.teacherId !== user.id) notFound();

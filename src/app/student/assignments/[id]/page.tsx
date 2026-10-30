@@ -7,10 +7,11 @@ import { SubmitForm } from "./form";
 
 
 
-export default async function StudentAssignment({ params }: { params: { id: string } }) {
+export default async function StudentAssignment({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user || user.role !== "STUDENT") redirect("/login");
-  const a = await prisma.assignment.findUnique({ where: { id: params.id }, include: { template: true } });
+  const { id } = await params;
+  const a = await prisma.assignment.findUnique({ where: { id }, include: { template: true } });
   if (!a) notFound();
   const existing = await prisma.submission.findFirst({ where: { assignmentId: a.id, studentId: user.id }, orderBy: { createdAt: "desc" } });
 

@@ -7,10 +7,11 @@ import { TemplateFieldsEditor } from "./editor";
 
 
 
-export default async function TemplateDetail({ params }: { params: { id: string } }) {
+export default async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user || user.role !== "TEACHER") redirect("/login");
-  const tpl = await prisma.template.findUnique({ where: { id: params.id } });
+  const { id } = await params;
+  const tpl = await prisma.template.findUnique({ where: { id } });
   if (!tpl || tpl.ownerId !== user.id) notFound();
   const fields = JSON.parse(tpl.fields || "[]");
   return (
