@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole(["TEACHER", "ADMIN"]);
   const { grade, comment, action } = await req.json();
-  const sub = await prisma.submission.findUnique({ where: { id: params.id }, include: { assignment: true } });
+  const { id } = await params;
+  const sub = await prisma.submission.findUnique({ where: { id }, include: { assignment: true } });
   if (!sub || sub.assignment.teacherId !== user.id) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const nextStatus = action === "RETURN" ? "RETURNED" : action === "REJECT" ? "FAILED" : "GRADED";

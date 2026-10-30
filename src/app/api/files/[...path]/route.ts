@@ -4,11 +4,12 @@ import { prisma } from "@/lib/db";
 import { readFile } from "@/lib/storage";
 import path from "path";
 
-export async function GET(req: Request, { params }: { params: { path: string[] } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const relPath = params.path.join("/");
+  const { path: pathParts } = await params;
+  const relPath = pathParts.join("/");
 
   // Permission: a file must be referenced by a Template or Submission the user is allowed to see.
   let allowed = user.role === "ADMIN";

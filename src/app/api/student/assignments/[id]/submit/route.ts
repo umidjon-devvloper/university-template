@@ -5,9 +5,10 @@ import { saveFile } from "@/lib/storage";
 import { generateSubmissionDocument } from "@/lib/documents/generate";
 import path from "path";
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole(["STUDENT"]);
-  const assignment = await prisma.assignment.findUnique({ where: { id: params.id } });
+  const { id } = await params;
+  const assignment = await prisma.assignment.findUnique({ where: { id } });
   if (!assignment) return NextResponse.json({ error: "Topshiriq topilmadi" }, { status: 404 });
 
   const form = await req.formData();

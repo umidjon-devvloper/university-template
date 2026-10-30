@@ -35,7 +35,8 @@ export function verifyToken(token: string): SessionUser | null {
 
 export async function setSessionCookie(user: SessionUser) {
   const token = signSession(user);
-  cookies().set(COOKIE, token, {
+  const store = await cookies();
+  store.set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -44,12 +45,14 @@ export async function setSessionCookie(user: SessionUser) {
   });
 }
 
-export function clearSessionCookie() {
-  cookies().delete(COOKIE);
+export async function clearSessionCookie() {
+  const store = await cookies();
+  store.delete(COOKIE);
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const c = cookies().get(COOKIE);
+  const store = await cookies();
+  const c = store.get(COOKIE);
   if (!c) return null;
   const u = verifyToken(c.value);
   if (!u) return null;
