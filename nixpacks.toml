@@ -1,0 +1,11 @@
+[phases.setup]
+nixPkgs = ["nodejs_20", "openssl"]
+
+[phases.install]
+cmds = ["npm ci --omit=dev=false"]
+
+[phases.build]
+cmds = ["npx prisma generate", "npx prisma db push --skip-generate --accept-data-loss", "npm run build"]
+
+[start]
+cmd = "npm run start"
