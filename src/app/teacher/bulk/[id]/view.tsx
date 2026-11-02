@@ -1,13 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
 import { StatCard, StatusBadge } from "@/components/Shell";
-import { Download, FileWarning } from "lucide-react";
+import { Download, FileWarning, CheckCircle2, Wand2 } from "lucide-react";
 
-type Row = { filename: string; studentName: string; status: "OK" | "ERROR"; generatedPath?: string; errors: string[]; extractedValues?: Record<string, any> };
+type BulkStatus = "MATCHED" | "FIXED" | "ERROR";
+type Row = {
+  filename: string;
+  studentName: string;
+  status: BulkStatus;
+  generatedPath?: string;
+  errors: string[];
+  missingFields: string[];
+  matchedFields: string[];
+  extractedValues?: Record<string, any>;
+};
 
 export function ResultsView({ jobId }: { jobId: string }) {
   const [data, setData] = useState<{ status: string; totalFiles: number; okCount: number; errorCount: number; results: Row[] } | null>(null);
-  const [filter, setFilter] = useState<"all" | "ok" | "error">("all");
+  const [filter, setFilter] = useState<"all" | "matched" | "fixed" | "error">("all");
 
   useEffect(() => {
     let stopped = false;
@@ -30,22 +40,41 @@ export function ResultsView({ jobId }: { jobId: string }) {
     </div>
   );
 
-  const rows = data.results.filter((r) => filter === "all" ? true : filter === "ok" ? r.status === "OK" : r.status === "ERROR");
+  const matchedCount = data.results.filter((r) => r.status === "MATCHED").length;
+  const fixedCount = data.results.filter((r) => r.status === "FIXED").length;
+  const errorCount = data.results.filter((r) => r.status === "ERROR").length;
+
+  const rows = data.results.filter((r) =>
+    filter === "all" ? true :
+    filter === "matched" ? r.status === "MATCHED" :
+    filter === "fixed" ? r.status === "FIXED" :
+    r.status === "ERROR"
+  );
 
   return (
     <div>
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Holat" value={<StatusBadge status={data.status} />} icon="activity" />
         <StatCard label="Jami fayllar" value={data.totalFiles} icon="files" />
-        <StatCard label="Muvaffaqiyatli" value={data.okCount} icon="check-circle" tone="green" />
-        <StatCard label="Xato" value={data.errorCount} icon="alert" tone={data.errorCount > 0 ? "red" : "default"} />
+        <StatCard label="Shablonga mos" value={matchedCount} icon="check-circle" tone="green" />
+        <StatCard label="Shablonga qoʻyildi" value={fixedCount} icon="activity" tone="default" />
+        <StatCard label="Xato" value={errorCount} icon="alert" tone={errorCount > 0 ? "red" : "default"} />
       </div>
 
       <div className="flex flex-wrap gap-2 mt-6">
         <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label={`Hammasi (${data.results.length})`} />
-        <FilterChip active={filter === "ok"} onClick={() => setFilter("ok")} label={`Faqat OK (${data.okCount})`} tone="green" />
-        <FilterChip active={filter === "error"} onClick={() => setFilter("error")} label={`Faqat xato (${data.errorCount})`} tone="red" />
+        <FilterChip active={filter === "matched"} onClick={() => setFilter("matched")} label={`Shablonga mos (${matchedCount})`} tone="green" />
+        <FilterChip active={filter === "fixed"} onClick={() => setFilter("fixed")} label={`Shablonga qoʻyildi (${fixedCount})`} tone="brand" />
+        <FilterChip active={filter === "error"} onClick={() => setFilter("error")} label={`Xato (${errorCount})`} tone="red" />
       </div>
+
+      {fixedCount > 0 && filter !== "error" && (
+        <div className="mt-4 rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 flex items-start gap-3">
+          <Wand2 className="w-5 h-5 text-brand-600 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-brand-900">
+            <strong>{fixedCount} ta fayl</strong> shablonga toʻliq mos kelmagan edi — ularning mavjud maʼlumotlari shablonga qoʻyib tayyor hujjat yaratildi. Yetishmagan maydonlar jadvalda koʻrsatilgan.
+          </div>
+        </div>
+      )}
 
       <div className="card mt-4 p-0 overflow-hidden">
         <table className="w-full text-sm">
@@ -54,7 +83,7 @@ export function ResultsView({ jobId }: { jobId: string }) {
               <th className="px-4 py-3 text-left">Talaba</th>
               <th className="px-4 py-3 text-left">Fayl</th>
               <th className="px-4 py-3 text-left">Holat</th>
-              <th className="px-4 py-3 text-left">Xatolar</th>
+              <th className="px-4 py-3 text-left">Tafsilot</th>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
@@ -63,10 +92,26 @@ export function ResultsView({ jobId }: { jobId: string }) {
               <tr key={i} className="table-row align-top">
                 <td className="px-4 py-3.5 font-medium text-gray-900">{r.studentName}</td>
                 <td className="px-4 py-3.5 text-gray-500 font-mono text-xs">{r.filename}</td>
-                <td className="px-4 py-3.5"><StatusBadge status={r.status} /></td>
+                <td className="px-4 py-3.5"><StatusPill status={r.status} /></td>
                 <td className="px-4 py-3.5">
-                  {r.errors.length > 0 ? (
-                    <ul className="space-y-1">
+                  {r.status === "MATCHED" && (
+                    <span className="inline-flex items-center gap-1.5 text-green-700 text-xs">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Barcha maydonlar shablonga mos
+                    </span>
+                  )}
+                  {r.status === "FIXED" && r.missingFields.length > 0 && (
+                    <div className="text-xs">
+                      <div className="text-brand-700 font-medium mb-1">Yetishmagan maydonlar:</div>
+                      <ul className="space-y-0.5">
+                        {r.missingFields.map((f, j) => (
+                          <li key={j} className="text-gray-600">• {f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {r.errors.length > 0 && (
+                    <ul className="space-y-1 mt-1">
                       {r.errors.map((e, j) => (
                         <li key={j} className="flex items-start gap-1.5 text-red-700 text-xs">
                           <FileWarning className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
@@ -74,7 +119,7 @@ export function ResultsView({ jobId }: { jobId: string }) {
                         </li>
                       ))}
                     </ul>
-                  ) : <span className="text-gray-400">—</span>}
+                  )}
                 </td>
                 <td className="px-4 py-3.5 text-right">
                   {r.generatedPath && (
@@ -96,13 +141,23 @@ export function ResultsView({ jobId }: { jobId: string }) {
   );
 }
 
-function FilterChip({ active, onClick, label, tone }: { active: boolean; onClick: () => void; label: string; tone?: "green" | "red" }) {
+function StatusPill({ status }: { status: BulkStatus }) {
+  if (status === "MATCHED") return <span className="badge bg-green-100 text-green-700">Mos</span>;
+  if (status === "FIXED") return <span className="badge bg-brand-100 text-brand-700">Shablonga qoʻyildi</span>;
+  return <span className="badge bg-red-100 text-red-700">Xato</span>;
+}
+
+function FilterChip({ active, onClick, label, tone }: { active: boolean; onClick: () => void; label: string; tone?: "green" | "red" | "brand" }) {
   const base = "px-4 py-2 rounded-lg text-sm font-medium transition-all border";
-  const inactive = tone === "green" ? "border-green-200 text-green-700 bg-white hover:bg-green-50"
-    : tone === "red" ? "border-red-200 text-red-700 bg-white hover:bg-red-50"
-    : "border-gray-200 text-gray-700 bg-white hover:bg-gray-50";
-  const activeCls = tone === "green" ? "bg-green-600 text-white border-green-600 shadow-lift"
-    : tone === "red" ? "bg-red-600 text-white border-red-600 shadow-lift"
-    : "bg-brand-600 text-white border-brand-600 shadow-lift";
+  const inactive =
+    tone === "green" ? "border-green-200 text-green-700 bg-white hover:bg-green-50" :
+    tone === "red" ? "border-red-200 text-red-700 bg-white hover:bg-red-50" :
+    tone === "brand" ? "border-brand-200 text-brand-700 bg-white hover:bg-brand-50" :
+    "border-gray-200 text-gray-700 bg-white hover:bg-gray-50";
+  const activeCls =
+    tone === "green" ? "bg-green-600 text-white border-green-600 shadow-lift" :
+    tone === "red" ? "bg-red-600 text-white border-red-600 shadow-lift" :
+    tone === "brand" ? "bg-brand-600 text-white border-brand-600 shadow-lift" :
+    "bg-gray-900 text-white border-gray-900 shadow-lift";
   return <button className={`${base} ${active ? activeCls : inactive}`} onClick={onClick}>{label}</button>;
 }
