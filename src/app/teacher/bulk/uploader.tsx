@@ -78,7 +78,7 @@ export function BulkUploader({ templates }: { templates: Array<{ id: string; nam
               {files.length > 0 ? `${files.length} ta fayl tanlandi` : "Fayllarni tanlang yoki shu yerga tashlang"}
             </div>
             <div className="text-xs text-gray-500 mt-0.5">
-              Alohida fayllar (.docx, .xlsx, .txt, .pdf) yoki bitta ZIP arxiv. Fayl nomi talaba ismi sifatida ishlatiladi (<code>Aziza_Karimova.docx</code>).
+              Talaba hujjatlari: <strong>.docx</strong> (yoki ichida .docx boʻlgan .zip). Har bir faylning matni saqlanib, shablon stillari qoʻllanadi. PDF toʻgʻrilanmaydi. Fayl nomi talaba ismi sifatida ishlatiladi (<code>Aziza_Karimova.docx</code>).
             </div>
           </div>
           <input
