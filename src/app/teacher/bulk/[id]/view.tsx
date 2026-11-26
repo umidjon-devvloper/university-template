@@ -1,18 +1,28 @@
 "use client";
 import { useEffect, useState } from "react";
-import { StatCard, StatusBadge } from "@/components/Shell";
+import { StatCard } from "@/components/Shell";
 import { Download, FileWarning, CheckCircle2, Wand2 } from "lucide-react";
 
 type BulkStatus = "MATCHED" | "FIXED" | "ERROR";
+type StyleSummary = {
+  fontFamily: string | null;
+  fontSizePt: number | null;
+  lineSpacing: number | null;
+  firstLineIndentCm: number | null;
+  margins: { topCm?: number; rightCm?: number; bottomCm?: number; leftCm?: number } | null;
+  pageNumbering: boolean;
+  pageNumberLocation: "header" | "footer" | null;
+  headings: { level: number; fontSizePt?: number; bold?: boolean }[];
+};
 type Row = {
   filename: string;
   studentName: string;
   status: BulkStatus;
   generatedPath?: string;
+  appliedFixes?: string[];
   errors: string[];
-  missingFields: string[];
-  matchedFields: string[];
-  extractedValues?: Record<string, any>;
+  rules?: StyleSummary;
+  before?: StyleSummary;
 };
 
 export function ResultsView({ jobId }: { jobId: string }) {
@@ -44,6 +54,9 @@ export function ResultsView({ jobId }: { jobId: string }) {
   const fixedCount = data.results.filter((r) => r.status === "FIXED").length;
   const errorCount = data.results.filter((r) => r.status === "ERROR").length;
 
+  // The template rules are the same for every file — grab the first available.
+  const rules = data.results.find((r) => r.rules)?.rules;
+
   const rows = data.results.filter((r) =>
     filter === "all" ? true :
     filter === "matched" ? r.status === "MATCHED" :
@@ -55,15 +68,17 @@ export function ResultsView({ jobId }: { jobId: string }) {
     <div>
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Jami fayllar" value={data.totalFiles} icon="files" />
-        <StatCard label="Shablonga mos" value={matchedCount} icon="check-circle" tone="green" />
-        <StatCard label="Shablonga qoʻyildi" value={fixedCount} icon="activity" tone="default" />
+        <StatCard label="Mos (oʻzgarishsiz)" value={matchedCount} icon="check-circle" tone="green" />
+        <StatCard label="Toʻgʻrilandi" value={fixedCount} icon="activity" tone="default" />
         <StatCard label="Xato" value={errorCount} icon="alert" tone={errorCount > 0 ? "red" : "default"} />
       </div>
 
+      {rules && <TemplateRules rules={rules} />}
+
       <div className="flex flex-wrap gap-2 mt-6">
         <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label={`Hammasi (${data.results.length})`} />
-        <FilterChip active={filter === "matched"} onClick={() => setFilter("matched")} label={`Shablonga mos (${matchedCount})`} tone="green" />
-        <FilterChip active={filter === "fixed"} onClick={() => setFilter("fixed")} label={`Shablonga qoʻyildi (${fixedCount})`} tone="brand" />
+        <FilterChip active={filter === "matched"} onClick={() => setFilter("matched")} label={`Mos (${matchedCount})`} tone="green" />
+        <FilterChip active={filter === "fixed"} onClick={() => setFilter("fixed")} label={`Toʻgʻrilandi (${fixedCount})`} tone="brand" />
         <FilterChip active={filter === "error"} onClick={() => setFilter("error")} label={`Xato (${errorCount})`} tone="red" />
       </div>
 
@@ -71,7 +86,7 @@ export function ResultsView({ jobId }: { jobId: string }) {
         <div className="mt-4 rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 flex items-start gap-3">
           <Wand2 className="w-5 h-5 text-brand-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-brand-900">
-            <strong>{fixedCount} ta fayl</strong> shablonga toʻliq mos kelmagan edi — ularning mavjud maʼlumotlari shablonga qoʻyib tayyor hujjat yaratildi. Yetishmagan maydonlar jadvalda koʻrsatilgan.
+            <strong>{fixedCount} ta fayl</strong> shablon formatlash qoidalariga mos emas edi — har bir talabaning <strong>oʻz matni saqlangan holda</strong> shablon stillari qoʻllanildi. Toʻgʻrilangan hujjatlarni jadvaldan yuklab oling.
           </div>
         </div>
       )}
@@ -97,14 +112,14 @@ export function ResultsView({ jobId }: { jobId: string }) {
                   {r.status === "MATCHED" && (
                     <span className="inline-flex items-center gap-1.5 text-green-700 text-xs">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Barcha maydonlar shablonga mos
+                      Format allaqachon shablonga mos
                     </span>
                   )}
-                  {r.status === "FIXED" && r.missingFields.length > 0 && (
+                  {r.status === "FIXED" && (r.appliedFixes?.length ?? 0) > 0 && (
                     <div className="text-xs">
-                      <div className="text-brand-700 font-medium mb-1">Yetishmagan maydonlar:</div>
+                      <div className="text-brand-700 font-medium mb-1">Qoʻllanilgan toʻgʻrilashlar:</div>
                       <ul className="space-y-0.5">
-                        {r.missingFields.map((f, j) => (
+                        {r.appliedFixes!.map((f, j) => (
                           <li key={j} className="text-gray-600">• {f}</li>
                         ))}
                       </ul>
@@ -141,9 +156,35 @@ export function ResultsView({ jobId }: { jobId: string }) {
   );
 }
 
+function TemplateRules({ rules }: { rules: StyleSummary }) {
+  const items: string[] = [];
+  if (rules.fontFamily) items.push(`Shrift: ${rules.fontFamily}`);
+  if (rules.fontSizePt != null) items.push(`Oʻlcham: ${rules.fontSizePt}pt`);
+  if (rules.lineSpacing != null) items.push(`Qator oraligʻi: ${rules.lineSpacing}`);
+  if (rules.firstLineIndentCm != null) items.push(`Abzats: ${rules.firstLineIndentCm}sm`);
+  if (rules.margins) {
+    const m = rules.margins;
+    items.push(`Chegaralar: ${m.leftCm ?? "?"}/${m.rightCm ?? "?"}/${m.topCm ?? "?"}/${m.bottomCm ?? "?"}sm (chap/oʻng/yuqori/past)`);
+  }
+  if (rules.pageNumbering) items.push(`Sahifa raqami: ${rules.pageNumberLocation === "header" ? "yuqorida" : "pastda"}`);
+  for (const h of rules.headings) items.push(`Sarlavha ${h.level}: ${h.fontSizePt ?? "?"}pt${h.bold ? " qalin" : ""}`);
+
+  if (items.length === 0) return null;
+  return (
+    <div className="card mt-4 bg-gray-50/60">
+      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Shablon formatlash qoidalari</div>
+      <div className="flex flex-wrap gap-2">
+        {items.map((t, i) => (
+          <span key={i} className="badge bg-white border border-gray-200 text-gray-700">{t}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function StatusPill({ status }: { status: BulkStatus }) {
   if (status === "MATCHED") return <span className="badge bg-green-100 text-green-700">Mos</span>;
-  if (status === "FIXED") return <span className="badge bg-brand-100 text-brand-700">Shablonga qoʻyildi</span>;
+  if (status === "FIXED") return <span className="badge bg-brand-100 text-brand-700">Toʻgʻrilandi</span>;
   return <span className="badge bg-red-100 text-red-700">Xato</span>;
 }
 

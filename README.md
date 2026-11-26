@@ -11,7 +11,9 @@ Universitet professor-o‘qituvchilari o‘z Word/Excel shablonlarini yuklaydi, 
 - ✅ Teacher: DOCX/XLSX shablon yuklash, `{{placeholder}}` avtomatik aniqlash, maydonlarni tahrirlash, versiyalash
 - ✅ Teacher: topshiriq yaratish — shablon maydonlari asosida avtomatik forma schema
 - ✅ Student: topshiriq ro‘yxati, forma to‘ldirish, DOCX/XLSX/PDF yuklash
-- ✅ **Hujjat generatsiyasi**: shablon ustida ishlab, placeholderlarni to‘ldiradi. Formatlashni (shriftlar, jadvallar, headerlar) saqlaydi.
+- ✅ **Hujjat formatlash tekshiruvchisi (asosiy funksiya)**: talaba yuklagan `.docx` faylining **matn/mazmuni saqlanib**, domla shablonidagi **stil qoidalari** (shrift, o‘lcham, qator oralig‘i, sahifa chegaralari, abzats chekinishi, sarlavha stillari, sahifa raqamlash) qo‘llanadi. Natija — talabaning o‘z hujjati, to‘g‘rilangan holda (shablon emas!).
+- ✅ **Partiyali tekshiruv (bulk)**: bir nechta talaba `.docx` fayllari yoki `.zip` arxiv yuklanib, har biriga shablon stillari qo‘llanadi; har bir fayl MOS/TO‘G‘RILANDI/XATO deb tasniflanadi va qo‘llanilgan tuzatishlar ro‘yxati ko‘rsatiladi. `.pdf` yuklansa — ogohlantirish, `.zip` ichidan `.docx` topib ishlanadi.
+- ✅ **Forma rejimi (fallback)**: agar talaba fayl yuklamasa va faqat forma to‘ldirsa, shablondagi `{{placeholder}}`lar forma qiymatlari bilan to‘ldiriladi.
 - ✅ Teacher: review paneli — forma + yuklangan fayl + yaratilgan hujjat + baho/izoh
 - ✅ **AI multi-provider**: Claude (Anthropic) + OpenAI. Avtomatik fallback: quota, rate limit, server xato va timeout bo‘yicha. Har bir so‘rov `AIUsage` jadvaliga yoziladi (provayder, model, token, duration, fallback sababi).
 - ✅ Admin: AI provider holati + statistika + oxirgi so‘rovlar
@@ -82,13 +84,18 @@ npm run dev
 
 ## Qanday sinab ko‘rish
 
+### A) Formatlash tekshiruvchisi (asosiy oqim)
+
 1. `teacher@demo.uz` bilan kiring
-2. **Shablonlar → Yangi shablon**: ichida `{{student_name}}` va `{{assignment_title}}` yozilgan Word fayl yuklang
-3. Avtomatik aniqlangan maydonlarni ko‘rib chiqib saqlang
-4. **Yangi topshiriq**: shablonni tanlang va saqlang
+2. **Shablonlar → Yangi shablon**: `demo/shablon_laboratoriya.docx` ni yuklang (yoki o‘z Word namunangizni — kerakli shrift, interval, chegaralar bilan)
+3. **Partiyali tekshiruv** sahifasiga o‘ting, shablonni tanlang va `demo/talabalar.zip` ni (yoki alohida `.docx` fayllarni) yuklang
+4. Natija jadvalida har bir talaba uchun qo‘llanilgan tuzatishlarni ko‘ring va **to‘g‘rilangan hujjatni yuklab oling** — bu talabaning o‘z matni, shablon stillarida
+
+### B) Forma rejimi (fallback)
+
 5. Chiqing, `student@demo.uz` bilan kiring
-6. Topshiriqni oching, formani to‘ldirib yuboring
-7. Teacher’ga qayting: **Tekshirish** sahifasida yaratilgan hujjatni yuklab oling, baho va izoh qoldiring
+6. Topshiriqni oching, o‘z `.docx` faylingizni yuklang (yoki formani to‘ldiring)
+7. Teacher’ga qayting: **Tekshirish** sahifasida to‘g‘rilangan hujjatni yuklab oling, baho va izoh qoldiring
 
 ## Buyruqlar
 
@@ -123,16 +130,29 @@ src/
       router.ts    - fallback orchestration + usage logging
       tasks.ts     - high-level AI tasks (template field mapping, ...)
     documents/
-      docx.ts      - placeholder detect + render (preserves formatting)
+      reformat.ts  - CORE: extract template style + apply it to the student's docx (content preserved)
+      bulk.ts      - batch reformatting of many student files against one template
+      docx.ts      - placeholder detect + render (mail-merge fallback)
       xlsx.ts      - placeholder render in cells (preserves formulas/formatting)
-      generate.ts  - orchestrates generation on submission
+      generate.ts  - orchestrates per-submission output (reformat, else mail-merge)
 prisma/
   schema.prisma    - DB schema
   seed.ts          - demo accounts
 tests/
   ai-router.test.ts - fallback scenarios
   docx.test.ts      - render correctness
+  reformat.test.ts  - template-style extraction + applying it to student content
 ```
+
+## Formatlash tekshiruvchisi qanday ishlaydi
+
+1. Domla `.docx` **shablon** (namuna) yuklaydi — unda to‘g‘ri shrift, o‘lcham, interval, chegaralar, sarlavha stillari belgilangan.
+2. `reformat.ts` shablonning OOXML (`word/styles.xml`, `theme`, `word/document.xml` ichidagi `sectPr`) tuzilmasidan stil qoidalarini ajratib oladi.
+3. Talaba `.docx` (yoki ichida `.docx` bo‘lgan `.zip`) yuklaydi.
+4. Tizim talaba hujjatining **matni, sarlavhalari, ro‘yxatlari va jadvallarini saqlab**, unga shablon stillarini qo‘llaydi va yangi `.docx` yaratadi.
+5. `.pdf` yuklansa: «PDF ni to‘g‘rilab bo‘lmaydi, iltimos .docx formatida yuklang» ogohlantirishi beriladi.
+
+Demo fayllar: `npm run db:seed` yoki `npx tsx scripts/make-demo.ts` — `demo/shablon_laboratoriya.docx` (TNR 14pt, 1.5, 1.25sm, A4 2sm, sahifa raqami) va `demo/talabalar.zip` (Arial 11pt — qasddan xato formatlangan 5 ta talaba fayli).
 
 ## Xavfsizlik
 
