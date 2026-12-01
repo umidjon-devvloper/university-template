@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: { serverComponentsExternalPackages: ["docxtemplater", "pizzip", "exceljs", "mammoth"] },
+  serverExternalPackages: ["docxtemplater", "pizzip", "exceljs", "mammoth"],
 };
 module.exports = nextConfig;
